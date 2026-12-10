@@ -24,7 +24,7 @@ jobs:
       matrix:
         PLATFORM:
           - orangepi-5pro
-        CONFIGURATION: ${{ fromJSON(format('[{0}]', inputs.build-configs || '"RELEASE"')) }}
+        CONFIGURATION: ${{ fromJSON(format('[{0}]', inputs.build-configs || '"Release"')) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
