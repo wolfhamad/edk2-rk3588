@@ -84,14 +84,13 @@
   #
   # PCIe/SATA/USB Combo PIPE PHY support flags and default values
   # Combo PHY 0 = PCIe 2.0 x1 for Ethernet NIC (pcie2x1l2 @ fe190000)
-  # Combo PHY 2 = PCIe 2.0 x1 for M.2 NVMe     (pcie2x1l1 @ fe180000)
-  # NOTE: Combo PHY 2 was USB3 by default. Changed to PCIe for NVMe.
-  #       USB3 port on fcd00000 will be disabled. Switchable at runtime.
+  # Combo PHY 2 is shared by USB3 (fcd00000) and M.2 NVMe PCIe (fe180000).
+  # Default to USB3; M.2 NVMe is available by switching the mode at runtime.
   #
   gRK3588TokenSpaceGuid.PcdComboPhy0Switchable|TRUE
   gRK3588TokenSpaceGuid.PcdComboPhy2Switchable|TRUE
   gRK3588TokenSpaceGuid.PcdComboPhy0ModeDefault|$(COMBO_PHY_MODE_PCIE)
-  gRK3588TokenSpaceGuid.PcdComboPhy2ModeDefault|$(COMBO_PHY_MODE_PCIE)
+  gRK3588TokenSpaceGuid.PcdComboPhy2ModeDefault|$(COMBO_PHY_MODE_USB3)
 
   #
   # USB/DP Combo PHY support flags and default values

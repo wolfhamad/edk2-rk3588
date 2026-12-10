@@ -621,8 +621,8 @@
 };
 
 /*
- * combphy2_psu is shared between usb_host2_xhci (USB3) and pcie2x1l1 (PCIe).
- * Disable USB3 so the PHY can be used for the NVMe M.2 slot.
+ * combphy2_psu is shared between usb_host2_xhci (USB3) and pcie2x1l1 (M.2 NVMe).
+ * UEFI selects which device is enabled; the default is USB3.
  */
 &usb_host2_xhci {
 	status = "okay";
