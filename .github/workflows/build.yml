@@ -23,8 +23,6 @@ jobs:
     strategy:
       matrix:
         PLATFORM:
-          - orangepi-5
-          - orangepi-5plus
           - orangepi-5pro
         CONFIGURATION: ${{ fromJSON(format('[{0}]', inputs.build-configs || '"RELEASE"')) }}
     steps:
