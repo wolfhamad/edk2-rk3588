@@ -2,7 +2,7 @@
 #
 #  Copyright (c) 2014-2018, Linaro Limited. All rights reserved.
 #  Copyright (c) 2023, Willzen Zou <github.com/WillzenZou>
-#  Copyright (c) 2023, Mario Bălanică <github.com/mariobalanica02>
+#  Copyright (c) 2023, Mario Bălanică <mariobalanica02@gmail.com>
 #
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 #
@@ -44,6 +44,7 @@
 # Library Class section - list of all Library Classes needed by this Platform.
 #
 ################################################################################
+
 [LibraryClasses.common]
   RockchipPlatformLib|$(PLATFORM_DIRECTORY)/Library/RockchipPlatformLib/RockchipPlatformLib.inf
 
@@ -52,6 +53,7 @@
 # Pcd Section - list of all EDK II PCD Entries defined by this Platform.
 #
 ################################################################################
+
 [PcdsFixedAtBuild.common]
   # SMBIOS platform config
   gRockchipTokenSpaceGuid.PcdPlatformName|"Orange Pi 5 Pro"
@@ -109,6 +111,7 @@
   # On-Board fan output
   #
   gRK3588TokenSpaceGuid.PcdHasOnBoardFanOutput|TRUE
+
 
   #
   # Display support flags and default values
