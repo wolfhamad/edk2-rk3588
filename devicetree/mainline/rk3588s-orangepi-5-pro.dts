@@ -270,7 +270,7 @@
 	};
 
 
-	/* Regulator for USB Type-C Port */
+	/* 5V host-port VBUS supply (USB3 Type-A port). */
 	vcc5v0_otg: regulator-vcc5v0-otg {
 		compatible = "regulator-fixed";
 		enable-active-high;

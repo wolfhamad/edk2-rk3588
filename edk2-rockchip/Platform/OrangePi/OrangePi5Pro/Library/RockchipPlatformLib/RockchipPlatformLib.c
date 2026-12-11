@@ -214,6 +214,11 @@ UsbPortPowerEnable (
   )
 {
   DEBUG((DEBUG_INFO, "UsbPortPowerEnable called\n"));
+  /* Enable vcc5v0_otg, which supplies VBUS to the USB host port. */
+  GpioPinSetFunction (0, GPIO_PIN_PC4, 0);
+  GpioPinWrite (0, GPIO_PIN_PC4, TRUE);
+  GpioPinSetDirection (0, GPIO_PIN_PC4, GPIO_PIN_OUTPUT);
+
   /* Set GPIO3 PC0 (TYPEC_EN) output high to power Type-C/USB2.0 ports */
   GpioPinWrite (3, GPIO_PIN_PC0, TRUE);
   GpioPinSetDirection (3, GPIO_PIN_PC0, GPIO_PIN_OUTPUT);
