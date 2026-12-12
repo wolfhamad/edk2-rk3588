@@ -12,7 +12,7 @@
 [Defines]
   INF_VERSION                    = 0x0001001A
   BASE_NAME                      = AcpiTables
-  FILE_GUID                      = C1CF3EC7-041D-43A1-B369-7B9707EA80A7
+  FILE_GUID                      = 7E374E25-8E01-4FEE-87F2-390C23C606CD
   MODULE_TYPE                    = USER_DEFINED
   VERSION_STRING                 = 1.0
   RK_COMMON_ACPI_DIR             = Silicon/Rockchip/RK3588/AcpiTables
