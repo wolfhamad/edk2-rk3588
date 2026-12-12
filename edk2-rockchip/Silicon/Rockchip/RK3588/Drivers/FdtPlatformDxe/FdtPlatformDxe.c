@@ -18,6 +18,8 @@
 #include <Library/DxeServicesLib.h>
 #include <Library/FdtLib.h>
 #include <Library/MemoryAllocationLib.h>
+#include <Library/NetLib.h>
+#include <Library/OtpLib.h>
 #include <Library/PrintLib.h>
 #include <Library/Rk3588Pcie.h>
 #include <Library/RockchipPlatformLib.h>
@@ -177,17 +179,30 @@ FdtFixupComboPhyDevices (
     CHAR8     *PcieNodePath;
     CHAR8     *SataNodePath;
     CHAR8     *UsbNodePath;
+    BOOLEAN   PcieEnabled;
   } Phys[] = {
-    { PcdGet32 (PcdComboPhy0Mode), "/pcie@fe190000", "/sata@fe210000", NULL            },
-    { PcdGet32 (PcdComboPhy1Mode), "/pcie@fe170000", "/sata@fe220000", NULL            },
-    { PcdGet32 (PcdComboPhy2Mode), "/pcie@fe180000", "/sata@fe230000", "/usb@fcd00000" },
+    { PcdGet32 (PcdComboPhy0Mode), "/pcie@fe190000", "/sata@fe210000", NULL,
+      PcdGet32 (PcdComboPhy0Mode) == COMBO_PHY_MODE_PCIE }, 
+      /* 1l2: Combo PHY 0 only */
+    { PcdGet32 (PcdComboPhy1Mode), "/pcie@fe170000", "/sata@fe220000", NULL,
+      PcdGet32 (PcdComboPhy1Mode) == COMBO_PHY_MODE_PCIE ||
+      (PcdGet32 (PcdPcie30State) == PCIE30_STATE_ENABLED &&
+      (PcdGet8 (PcdPcie30PhyMode) & 0x1) != 0) }, 
+      /* 1l0 is fed either by Combo PHY 1 (PCIe 2.0) or by PCIe 3.0 PHY lane 1
+         when the PCIe 3.0 x4 PHY is bifurcated (phymode bit 0, TRM 6.19.2) */
+    { PcdGet32 (PcdComboPhy2Mode), "/pcie@fe180000", "/sata@fe230000", "/usb@fcd00000",
+      PcdGet32 (PcdComboPhy2Mode) == COMBO_PHY_MODE_PCIE ||
+      (PcdGet32 (PcdPcie30State) == PCIE30_STATE_ENABLED &&
+      (PcdGet8 (PcdPcie30PhyMode) & 0x2) != 0) },
+      /* 1l1 is fed either by Combo PHY 2 (PCIe 2.0) or by PCIe 3.0 PHY lane 3
+         when the PCIe 3.0 x2 PHY is bifurcated (phymode bit 1, TRM 6.19.2) */
   };
 
   for (Index = 0; Index < ARRAY_SIZE (Phys); Index++) {
     FdtEnableNode (
       Fdt,
       Phys[Index].PcieNodePath,
-      Phys[Index].Mode == COMBO_PHY_MODE_PCIE
+      Phys[Index].PcieEnabled
       );
 
     FdtEnableNode (
@@ -932,6 +947,59 @@ FdtPlatformBuildOverridePaths (
 }
 
 STATIC
+VOID
+EFIAPI
+FdtFixupGmacMacAddress (
+  IN VOID  **Fdt
+  )
+{
+  EFI_MAC_ADDRESS  MacAddress;
+  INT32            Node;
+  INT32            Ret;
+  EFI_MAC_ADDRESS  MacAddressCopy;
+  CONST struct {
+    CONST CHAR8  *NodePath;
+    UINT8        Increment;
+  } GmacNodes[] = {
+    { "/ethernet@fe1b0000", 0 },
+    { "/ethernet@fe1c0000", 1 },
+    { NULL,                 0 }
+  };
+  UINTN  Index;
+
+  DEBUG((DEBUG_INFO, "FdtPlatform: Fixing up GMAC MAC address\n"));
+
+  // Retrieve MAC address from OTP
+  OtpGetGmacMacAddress(&MacAddress);
+
+  // Iterate over GMAC nodes
+  for (Index = 0; GmacNodes[Index].NodePath != NULL; Index++) {
+    MacAddressCopy = MacAddress;
+    MacAddressCopy.Addr[5] += GmacNodes[Index].Increment;
+
+    Node = FdtPathOffset (*Fdt, GmacNodes[Index].NodePath);
+    if (Node < 0) {
+      DEBUG((DEBUG_WARN, "FdtPlatform: Couldn't locate FDT node '%a'. Ret=%a\n",
+             GmacNodes[Index].NodePath, FdtStrerror (Node)));
+      continue;
+    }
+
+    // Set the mac-address property (6 bytes)
+    Ret = FdtSetProp (*Fdt, Node, "mac-address", &MacAddressCopy.Addr, NET_ETHER_ADDR_LEN);
+    if (Ret < 0) {
+      DEBUG((DEBUG_ERROR, "FdtPlatform: Failed to set 'mac-address' for '%a'. Ret=%a\n",
+             GmacNodes[Index].NodePath, FdtStrerror (Ret)));     
+      continue;
+    }
+
+    DEBUG((DEBUG_INFO, "FdtPlatform: Set MAC address %02x:%02x:%02x:%02x:%02x:%02x for '%a'\n",
+           MacAddressCopy.Addr[0], MacAddressCopy.Addr[1], MacAddressCopy.Addr[2],
+           MacAddressCopy.Addr[3], MacAddressCopy.Addr[4], MacAddressCopy.Addr[5],
+           GmacNodes[Index].NodePath));
+  }
+}
+
+STATIC
 EFI_STATUS
 EFIAPI
 FdtPlatformProcessFileSystem (
@@ -1012,6 +1080,11 @@ FdtPlatformProcessFileSystem (
       Status = EFI_SUCCESS;
     }
   }
+
+  //
+  // Patch the FDT with our Mac Address
+  //
+  FdtFixupGmacMacAddress (&NewFdt);
 
   //
   // Use the new FDT if it overrides the platform default and/or has
@@ -1391,6 +1464,7 @@ FdtPlatformDxeInitialize (
   }
 
   ApplyPlatformFdtFixups (&mPlatformFdt);
+  FdtFixupGmacMacAddress (&mPlatformFdt);
 
   Status = gBS->InstallConfigurationTable (&gFdtTableGuid, mPlatformFdt);
   if (EFI_ERROR (Status)) {
