@@ -93,8 +93,8 @@ Device (GOPK) {
   Method (_PR0, 0, NotSerialized) {
     If (AGOP) {
       Return (Package () {
-        \\_SB.VOPR,
-        \\_SB.VO1R
+        \_SB.VOPR,
+        \_SB.VO1R
       })
     }
 
