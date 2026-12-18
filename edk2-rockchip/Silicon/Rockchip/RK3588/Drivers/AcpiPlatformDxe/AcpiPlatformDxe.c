@@ -168,7 +168,6 @@ AcpiDsdtFixupGop (
     return;
   }
 
-
   //
   // AGOP controls the Orange Pi 5 Pro GOP keepalive _INI method.
   // This ACPI path is independent from the FDT Force GOP fixup.
