@@ -170,9 +170,8 @@ AcpiDsdtFixupGop (
 
 
   //
-  // AGOP is consumed by the display-device _STA methods and the GOP keepalive
-  // _INI method in the Orange Pi 5 Pro DSDT. This ACPI path is independent
-  // from the FDT Force GOP fixup.
+  // AGOP controls the Orange Pi 5 Pro GOP keepalive _INI method.
+  // This ACPI path is independent from the FDT Force GOP fixup.
   //
   Status = AcpiAmlObjectUpdateInteger (
              AcpiSdtProtocol,
