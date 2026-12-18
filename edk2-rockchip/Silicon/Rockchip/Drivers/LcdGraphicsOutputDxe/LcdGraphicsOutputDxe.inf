@@ -53,6 +53,7 @@
 
 [Guids]
   gEfiEndOfDxeEventGroupGuid
+  gEfiEventExitBootServicesGuid
 
 [Pcd]
   gRK3588TokenSpaceGuid.PcdDisplayModePreset
