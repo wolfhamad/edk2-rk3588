@@ -108,6 +108,7 @@ Device (GOPK) {
 Device (VOP0) {
   Name (_HID, "PRP0001")
   Name (_UID, 0)
+  Name (_CCA, Zero)
   Method (_STA, 0, NotSerialized) {
     If (AGOP) {
       Return (Zero)
@@ -136,6 +137,7 @@ Device (VOP0) {
 Device (IOM0) {
   Name (_HID, "PRP0001")
   Name (_UID, 0)
+  Name (_CCA, Zero)
   Method (_STA, 0, NotSerialized) {
     If (AGOP) {
       Return (Zero)
@@ -177,7 +179,7 @@ Device (DSI0) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDE20000, 0x10000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 199 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 199 }
   })
 
   Name (_DSD, Package () {
@@ -201,7 +203,7 @@ Device (DSI1) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDE30000, 0x10000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 200 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 200 }
   })
 
   Name (_DSD, Package () {
@@ -228,7 +230,7 @@ Device (DP00) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDE50000, 0x4000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 193 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 193 }
   })
 
   Name (_DSD, Package () {
@@ -252,7 +254,7 @@ Device (DP01) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDE60000, 0x4000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 194 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 194 }
   })
 
   Name (_DSD, Package () {
@@ -280,7 +282,7 @@ Device (HDM0) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDE80000, 0x20000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) {
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {
       201, 202, 203, 204, 392
     }
   })
@@ -306,7 +308,7 @@ Device (HDM1) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDEA0000, 0x20000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) {
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) {
       205, 206, 207, 208, 393
     }
   })
@@ -335,7 +337,7 @@ Device (EDP0) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDEC0000, 0x1000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 195 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 195 }
   })
 
   Name (_DSD, Package () {
@@ -359,7 +361,7 @@ Device (EDP1) {
 
   Name (_CRS, ResourceTemplate () {
     Memory32Fixed (ReadWrite, 0xFDED0000, 0x1000)
-    Interrupt (ResourceConsumer, Level, ActiveHigh, Shared) { 196 }
+    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive) { 196 }
   })
 
   Name (_DSD, Package () {
