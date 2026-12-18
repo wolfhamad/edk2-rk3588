@@ -17,12 +17,180 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/DrmModes.h>
 #include <Library/MediaBusFormat.h>
+#include <Library/PcdLib.h>
+
+#include <Guid/EventGroup.h>
+#include <Protocol/ExitBootServicesOsNotify.h>
 
 #include <Guid/GlobalVariable.h>
 
 #include "LcdGraphicsOutputDxe.h"
 
 STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
+STATIC LCD_INSTANCE              *mLcdInstance;
+STATIC EXIT_BOOT_SERVICES_OS_TYPE mOsType = ExitBootServicesOsUnknown;
+STATIC BOOLEAN                    mOsHandlerRegistered = FALSE;
+STATIC EFI_EVENT                  mExitBootServicesEvent = NULL;
+
+STATIC
+VOID
+EFIAPI
+LcdGraphicsOutputOsHandler (
+  IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
+  )
+{
+  if (Context != NULL) {
+    mOsType = Context->OsType;
+  }
+}
+
+STATIC
+VOID
+EFIAPI
+LcdGraphicsOutputOnExitBootServices (
+  IN EFI_EVENT  Event,
+  IN VOID       *Context
+  )
+{
+  UINTN                          Index;
+  DISPLAY_STATE                  *DisplayState;
+  ROCKCHIP_CONNECTOR_PROTOCOL    *Connector;
+  ROCKCHIP_CRTC_PROTOCOL         *Crtc;
+  EFI_STATUS                     Status;
+  BOOLEAN                        CrtcDisabled;
+
+  if ((PcdGet32 (PcdConfigTableMode) != CONFIG_TABLE_MODE_ACPI) ||
+      (PcdGet8 (PcdAcpiGopKeepActive) != 0) ||
+      ((mOsType != ExitBootServicesOsWindows) &&
+       (mOsType != ExitBootServicesOsLinux)) ||
+      (mLcdInstance == NULL))
+  {
+    return;
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "%a: disabling Rockchip GOP display for %a OS handoff\n",
+    __func__,
+    (mOsType == ExitBootServicesOsWindows) ? "Windows" : "Linux"
+    ));
+
+  //
+  // Stop every active connector first.
+  //
+  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
+    DisplayState = mLcdInstance->DisplayStates[Index];
+    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
+      continue;
+    }
+
+    Connector = (ROCKCHIP_CONNECTOR_PROTOCOL *)DisplayState->ConnectorState.Connector;
+    if ((Connector != NULL) && (Connector->Disable != NULL)) {
+      Status = Connector->Disable (Connector, DisplayState);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_WARN,
+          "%a: connector disable failed: %r\n",
+          __func__,
+          Status
+          ));
+      }
+    }
+  }
+
+  //
+  // Put the VOP2 CRTC into standby after all connectors have been stopped.
+  // The current RK3588 GOP setup uses one active CRTC for its display states.
+  //
+  CrtcDisabled = FALSE;
+  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
+    DisplayState = mLcdInstance->DisplayStates[Index];
+    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
+      continue;
+    }
+
+    Crtc = (ROCKCHIP_CRTC_PROTOCOL *)DisplayState->CrtcState.Crtc;
+    if (!CrtcDisabled && (Crtc != NULL) && (Crtc->Disable != NULL)) {
+      Status = Crtc->Disable (Crtc, DisplayState);
+      CrtcDisabled = TRUE;
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_WARN,
+          "%a: CRTC disable failed: %r\n",
+          __func__,
+          Status
+          ));
+      }
+    }
+  }
+
+  //
+  // Power down connector PHYs where the connector implements unprepare.
+  //
+  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
+    DisplayState = mLcdInstance->DisplayStates[Index];
+    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
+      continue;
+    }
+
+    Connector = (ROCKCHIP_CONNECTOR_PROTOCOL *)DisplayState->ConnectorState.Connector;
+    if ((Connector != NULL) && (Connector->Unprepare != NULL)) {
+      Status = Connector->Unprepare (Connector, DisplayState);
+      if (EFI_ERROR (Status)) {
+        DEBUG ((
+          DEBUG_WARN,
+          "%a: connector unprepare failed: %r\n",
+          __func__,
+          Status
+          ));
+      }
+    }
+  }
+}
+
+STATIC
+VOID
+LcdGraphicsOutputRegisterOsHandoff (
+  VOID
+  )
+{
+  EFI_STATUS                             Status;
+  EXIT_BOOT_SERVICES_OS_NOTIFY_PROTOCOL  *Notify;
+
+  if (mOsHandlerRegistered) {
+    return;
+  }
+
+  Status = gBS->LocateProtocol (
+                  &gExitBootServicesOsNotifyProtocolGuid,
+                  NULL,
+                  (VOID **)&Notify
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_WARN, "%a: OS handoff notification protocol unavailable: %r\n", __func__, Status));
+    return;
+  }
+
+  Status = Notify->RegisterHandler (Notify, LcdGraphicsOutputOsHandler);
+  if (EFI_ERROR (Status) && (Status != EFI_ALREADY_STARTED)) {
+    DEBUG ((DEBUG_WARN, "%a: cannot register OS handoff handler: %r\n", __func__, Status));
+    return;
+  }
+
+  mOsHandlerRegistered = TRUE;
+
+  Status = gBS->CreateEventEx (
+                  EVT_NOTIFY_SIGNAL,
+                  TPL_NOTIFY,
+                  LcdGraphicsOutputOnExitBootServices,
+                  NULL,
+                  &gEfiEventExitBootServicesGuid,
+                  &mExitBootServicesEvent
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "%a: cannot register ExitBootServices event: %r\n", __func__, Status));
+  }
+}
 
 STATIC LCD_INSTANCE  mLcdTemplate = {
   LCD_INSTANCE_SIGNATURE,
@@ -664,6 +832,11 @@ LcdGraphicsOutputInit (
 Exit:
   if (EFI_ERROR (Status)) {
     LcdGraphicsOutputDestroy (Instance);
+  }
+
+  if (!EFI_ERROR (Status)) {
+    mLcdInstance = Instance;
+    LcdGraphicsOutputRegisterOsHandoff ();
   }
 
   return Status;

@@ -86,6 +86,10 @@ typedef struct {
 
 typedef struct {
   UINT8    State;
+} ACPI_GOP_KEEP_ACTIVE_VARSTORE_DATA;
+
+typedef struct {
+  UINT8    State;
 } FDT_SUPPORT_OVERRIDES_VARSTORE_DATA;
 
 #define FDT_OVERRIDE_PATH_MAX_LEN   254

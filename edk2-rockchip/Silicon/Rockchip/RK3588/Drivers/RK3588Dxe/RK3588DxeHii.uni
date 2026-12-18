@@ -236,6 +236,9 @@
 
 #string STR_CONFIG_TABLE_ACPI_SUBTITLE                     #language en-US "ACPI Configuration"
 
+#string STR_ACPI_GOP_KEEP_ACTIVE_PROMPT                       #language en-US "Keep UEFI GOP Output Active"
+#string STR_ACPI_GOP_KEEP_ACTIVE_HELP                         #language en-US "When Disabled, GOP remains available throughout UEFI Setup and OS EFI loader execution, then the Rockchip display pipeline is disabled at the Windows/Linux ExitBootServices handoff. This setting is available only in ACPI-only mode."
+
 #string STR_ACPI_PCIE_ECAM_COMPAT_MODE_PROMPT              #language en-US "PCIe ECAM Compatibility Mode"
 #string STR_ACPI_PCIE_ECAM_COMPAT_MODE_HELP                #language en-US "Choose how to expose the non-standard PCIe configuration space to the OS.\n\n"
                                                                            "Single Device - compatible with all OSes. Allows usage of a single or multi-function device. Switches are not supported.\n\n"

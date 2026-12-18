@@ -208,6 +208,11 @@ formset
       name  = FdtForceGop,
       guid  = RK3588DXE_FORMSET_GUID;
 
+    efivarstore ACPI_GOP_KEEP_ACTIVE_VARSTORE_DATA,
+      attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
+      name  = AcpiGopKeepActive,
+      guid  = RK3588DXE_FORMSET_GUID;
+
     efivarstore FDT_SUPPORT_OVERRIDES_VARSTORE_DATA,
       attribute = EFI_VARIABLE_BOOTSERVICE_ACCESS | EFI_VARIABLE_RUNTIME_ACCESS | EFI_VARIABLE_NON_VOLATILE,
       name  = FdtSupportOverrides,
@@ -826,6 +831,17 @@ formset
             option text = STRING_TOKEN(STR_ACPI_PCIE_ECAM_COMPAT_MODE_NXPMX6), value = ACPI_PCIE_ECAM_COMPAT_MODE_NXPMX6, flags = 0;
             option text = STRING_TOKEN(STR_ACPI_PCIE_ECAM_COMPAT_MODE_GRAVITON), value = ACPI_PCIE_ECAM_COMPAT_MODE_GRAVITON, flags = 0;
           endoneof;
+
+          suppressif get(ConfigTableMode.Mode) != CONFIG_TABLE_MODE_ACPI;
+            oneof varid = AcpiGopKeepActive.State,
+              prompt      = STRING_TOKEN(STR_ACPI_GOP_KEEP_ACTIVE_PROMPT),
+              help        = STRING_TOKEN(STR_ACPI_GOP_KEEP_ACTIVE_HELP),
+              flags       = NUMERIC_SIZE_1 | INTERACTIVE | RESET_REQUIRED,
+              default     = FixedPcdGet8 (PcdAcpiGopKeepActiveDefault),
+              option text = STRING_TOKEN(STR_DISABLED), value = FALSE, flags = 0;
+              option text = STRING_TOKEN(STR_ENABLED), value = TRUE, flags = 0;
+            endoneof;
+          endif;
         endif;
 
         suppressif (get(ConfigTableMode.Mode) & CONFIG_TABLE_MODE_FDT) == 0;

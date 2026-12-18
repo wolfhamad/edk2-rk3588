@@ -54,6 +54,7 @@
   gRK3588TokenSpaceGuid.PcdFdtOverrideFixupDefault|0|UINT8|0x00010354
   gRK3588TokenSpaceGuid.PcdFdtOverrideBasePathDefault|L""|VOID*|0x00010355
   gRK3588TokenSpaceGuid.PcdFdtOverrideOverlayPathDefault|L""|VOID*|0x00010356
+  gRK3588TokenSpaceGuid.PcdAcpiGopKeepActiveDefault|1|UINT8|0x00010357
 
   gRK3588TokenSpaceGuid.PcdHasOnBoardFanOutput|FALSE|BOOLEAN|0x10401
 
@@ -153,6 +154,7 @@
     <HeaderFiles>
       VarStoreData.h
   }
+  gRK3588TokenSpaceGuid.PcdAcpiGopKeepActive|0|UINT8|0x00000357
 
   gRK3588TokenSpaceGuid.PcdCoolingFanState|0|UINT32|0x00000401
   gRK3588TokenSpaceGuid.PcdCoolingFanSpeed|0|UINT32|0x00000402

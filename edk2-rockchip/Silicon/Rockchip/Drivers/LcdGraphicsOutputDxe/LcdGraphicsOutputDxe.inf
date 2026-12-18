@@ -40,12 +40,14 @@
   UefiBootServicesTableLib
   UefiDriverEntryPoint
   UefiLib
+  PcdLib
   RockchipDisplayLib
 
 [Protocols]
   gEfiCpuArchProtocolGuid
   gEfiDevicePathProtocolGuid
   gEfiGraphicsOutputProtocolGuid
+  gExitBootServicesOsNotifyProtocolGuid     ## CONSUMES
   gRockchipCrtcProtocolGuid
   gRockchipConnectorProtocolGuid
 
@@ -60,6 +62,8 @@
   gRK3588TokenSpaceGuid.PcdDisplayForceOutput
   gRK3588TokenSpaceGuid.PcdDisplayDuplicateOutput
   gRK3588TokenSpaceGuid.PcdDisplayRotation
+  gRK3588TokenSpaceGuid.PcdConfigTableMode
+  gRK3588TokenSpaceGuid.PcdAcpiGopKeepActive
 
 [Depex]
   gEfiCpuArchProtocolGuid AND
