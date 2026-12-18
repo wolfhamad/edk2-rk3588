@@ -19,7 +19,6 @@
 #include <Library/MediaBusFormat.h>
 #include <Library/PcdLib.h>
 
-#include <Guid/EventGroup.h>
 #include <Protocol/ExitBootServicesOsNotify.h>
 
 #include <Guid/GlobalVariable.h>
@@ -28,9 +27,7 @@
 
 STATIC EFI_CPU_ARCH_PROTOCOL  *mCpu;
 STATIC LCD_INSTANCE              *mLcdInstance;
-STATIC EXIT_BOOT_SERVICES_OS_TYPE mOsType = ExitBootServicesOsUnknown;
 STATIC BOOLEAN                    mOsHandlerRegistered = FALSE;
-STATIC EFI_EVENT                  mExitBootServicesEvent = NULL;
 
 STATIC
 VOID
@@ -39,112 +36,44 @@ LcdGraphicsOutputOsHandler (
   IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
   )
 {
-  if (Context != NULL) {
-    mOsType = Context->OsType;
-  }
-}
+  EFI_STATUS  Status;
 
-STATIC
-VOID
-EFIAPI
-LcdGraphicsOutputOnExitBootServices (
-  IN EFI_EVENT  Event,
-  IN VOID       *Context
-  )
-{
-  UINTN                          Index;
-  DISPLAY_STATE                  *DisplayState;
-  ROCKCHIP_CONNECTOR_PROTOCOL    *Connector;
-  ROCKCHIP_CRTC_PROTOCOL         *Crtc;
-  EFI_STATUS                     Status;
-  BOOLEAN                        CrtcDisabled;
-
-  if ((PcdGet32 (PcdConfigTableMode) != CONFIG_TABLE_MODE_ACPI) ||
+  //
+  // Keep GOP available throughout UEFI Setup and the OS EFI loader.
+  // When disabled, withdraw only the GOP protocol immediately before the
+  // recognized Windows/Linux loader exits Boot Services. Do not touch the
+  // VOP2 CRTC, connector, HDMI transmitter, PHY, or framebuffer allocation.
+  //
+  if ((Context == NULL) ||
+      (PcdGet32 (PcdConfigTableMode) != CONFIG_TABLE_MODE_ACPI) ||
       (PcdGet8 (PcdAcpiGopKeepActive) != 0) ||
-      ((mOsType != ExitBootServicesOsWindows) &&
-       (mOsType != ExitBootServicesOsLinux)) ||
-      (mLcdInstance == NULL))
+      ((Context->OsType != ExitBootServicesOsWindows) &&
+       (Context->OsType != ExitBootServicesOsLinux)) ||
+      (mLcdInstance == NULL) ||
+      (mLcdInstance->Handle == NULL))
   {
     return;
   }
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: disabling Rockchip GOP display for %a OS handoff\n",
+    "%a: withdrawing GOP protocol for %a OS handoff; preserving display hardware\n",
     __func__,
-    (mOsType == ExitBootServicesOsWindows) ? "Windows" : "Linux"
+    (Context->OsType == ExitBootServicesOsWindows) ? "Windows" : "Linux"
     ));
 
-  //
-  // Stop every active connector first.
-  //
-  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
-    DisplayState = mLcdInstance->DisplayStates[Index];
-    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
-      continue;
-    }
-
-    Connector = (ROCKCHIP_CONNECTOR_PROTOCOL *)DisplayState->ConnectorState.Connector;
-    if ((Connector != NULL) && (Connector->Disable != NULL)) {
-      Status = Connector->Disable (Connector, DisplayState);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((
-          DEBUG_WARN,
-          "%a: connector disable failed: %r\n",
-          __func__,
-          Status
-          ));
-      }
-    }
-  }
-
-  //
-  // Put the VOP2 CRTC into standby after all connectors have been stopped.
-  // The current RK3588 GOP setup uses one active CRTC for its display states.
-  //
-  CrtcDisabled = FALSE;
-  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
-    DisplayState = mLcdInstance->DisplayStates[Index];
-    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
-      continue;
-    }
-
-    Crtc = (ROCKCHIP_CRTC_PROTOCOL *)DisplayState->CrtcState.Crtc;
-    if (!CrtcDisabled && (Crtc != NULL) && (Crtc->Disable != NULL)) {
-      Status = Crtc->Disable (Crtc, DisplayState);
-      CrtcDisabled = TRUE;
-      if (EFI_ERROR (Status)) {
-        DEBUG ((
-          DEBUG_WARN,
-          "%a: CRTC disable failed: %r\n",
-          __func__,
-          Status
-          ));
-      }
-    }
-  }
-
-  //
-  // Power down connector PHYs where the connector implements unprepare.
-  //
-  for (Index = 0; Index < mLcdInstance->DisplayStatesCount; Index++) {
-    DisplayState = mLcdInstance->DisplayStates[Index];
-    if ((DisplayState == NULL) || !DisplayState->IsEnable) {
-      continue;
-    }
-
-    Connector = (ROCKCHIP_CONNECTOR_PROTOCOL *)DisplayState->ConnectorState.Connector;
-    if ((Connector != NULL) && (Connector->Unprepare != NULL)) {
-      Status = Connector->Unprepare (Connector, DisplayState);
-      if (EFI_ERROR (Status)) {
-        DEBUG ((
-          DEBUG_WARN,
-          "%a: connector unprepare failed: %r\n",
-          __func__,
-          Status
-          ));
-      }
-    }
+  Status = gBS->UninstallProtocolInterface (
+                  mLcdInstance->Handle,
+                  &gEfiGraphicsOutputProtocolGuid,
+                  &mLcdInstance->Gop
+                  );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_WARN,
+      "%a: GOP protocol withdrawal failed: %r\n",
+      __func__,
+      Status
+      ));
   }
 }
 
@@ -178,18 +107,6 @@ LcdGraphicsOutputRegisterOsHandoff (
   }
 
   mOsHandlerRegistered = TRUE;
-
-  Status = gBS->CreateEventEx (
-                  EVT_NOTIFY_SIGNAL,
-                  TPL_NOTIFY,
-                  LcdGraphicsOutputOnExitBootServices,
-                  NULL,
-                  &gEfiEventExitBootServicesGuid,
-                  &mExitBootServicesEvent
-                  );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "%a: cannot register ExitBootServices event: %r\n", __func__, Status));
-  }
 }
 
 STATIC LCD_INSTANCE  mLcdTemplate = {
