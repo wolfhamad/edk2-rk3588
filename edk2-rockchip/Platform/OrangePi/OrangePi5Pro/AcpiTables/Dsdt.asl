@@ -43,7 +43,7 @@ DefinitionBlock ("Dsdt.aml", "DSDT", 2, "RKCP  ", "RK3588  ", 2)
 
     include ("I2s.asl")
     include ("Gpu.asl")
-    include ("Vop.asl")
+    include ("Gop.asl")
     include ("I2sHdmi0.asl")
 
     include ("Usb2Host.asl")
