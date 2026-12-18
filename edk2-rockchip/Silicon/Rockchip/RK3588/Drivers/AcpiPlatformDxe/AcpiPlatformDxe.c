@@ -164,6 +164,10 @@ AcpiDsdtFixupGop (
   UINT8       ForceGop;
 
   ForceGop = PcdGet8 (PcdAcpiForceGop);
+  if (!ForceGop) {
+    return;
+  }
+
 
   //
   // AGOP is consumed by the display-device _STA methods and the GOP keepalive
