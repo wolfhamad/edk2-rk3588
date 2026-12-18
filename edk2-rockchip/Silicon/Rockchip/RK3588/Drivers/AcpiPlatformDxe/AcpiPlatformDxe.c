@@ -155,6 +155,46 @@ AcpiDsdtFixupStatus (
 STATIC
 VOID
 EFIAPI
+AcpiDsdtFixupGop (
+  IN EFI_ACPI_SDT_PROTOCOL  *AcpiSdtProtocol,
+  IN EFI_ACPI_HANDLE        TableHandle
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       ForceGop;
+
+  ForceGop = PcdGet8 (PcdAcpiForceGop);
+
+  //
+  // AGOP is consumed by the display-device _STA methods and the GOP keepalive
+  // _INI method in the Orange Pi 5 Pro DSDT. This ACPI path is independent
+  // from the FDT Force GOP fixup.
+  //
+  Status = AcpiAmlObjectUpdateInteger (
+             AcpiSdtProtocol,
+             TableHandle,
+             "\\_SB.AGOP",
+             ForceGop
+             );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "AcpiPlatform: Failed to patch ACPI Force GOP flag. Status=%r\\n",
+      Status
+      ));
+    return;
+  }
+
+  DEBUG ((
+    DEBUG_INFO,
+    "AcpiPlatform: ACPI Force GOP is %a.\\n",
+    ForceGop ? "enabled" : "disabled"
+    ));
+}
+
+STATIC
+VOID
+EFIAPI
 NotifyEndOfDxeEvent (
   IN EFI_EVENT  Event,
   IN VOID       *Context
@@ -205,6 +245,7 @@ NotifyEndOfDxeEvent (
   }
 
   AcpiDsdtFixupStatus (mAcpiSdtProtocol, TableHandle);
+  AcpiDsdtFixupGop (mAcpiSdtProtocol, TableHandle);
 
   mAcpiSdtProtocol->Close (TableHandle);
 }
