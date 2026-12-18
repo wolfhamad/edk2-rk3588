@@ -64,6 +64,7 @@
   gRK3588TokenSpaceGuid.PcdDisplayRotation
   gRK3588TokenSpaceGuid.PcdConfigTableMode
   gRK3588TokenSpaceGuid.PcdAcpiGopKeepActive
+  gRK3588TokenSpaceGuid.PcdFdtForceGop
 
 [Depex]
   gEfiCpuArchProtocolGuid AND

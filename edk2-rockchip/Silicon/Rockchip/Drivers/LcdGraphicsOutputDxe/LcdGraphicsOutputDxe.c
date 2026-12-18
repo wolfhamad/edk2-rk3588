@@ -107,9 +107,11 @@ LcdGraphicsOutputOsHandler (
   // the GOP mode/framebuffer description and leave the display hardware
   // and scanout untouched. Do not modify the memory map at this handoff.
   //
+  // FdtForceGop also keeps GOP available during ACPI OS handoff.
   if ((Context == NULL) ||
       (PcdGet32 (PcdConfigTableMode) != CONFIG_TABLE_MODE_ACPI) ||
       (PcdGet8 (PcdAcpiGopKeepActive) != 0) ||
+      (PcdGet8 (PcdFdtForceGop) != 0) ||
       ((Context->OsType != ExitBootServicesOsWindows) &&
        (Context->OsType != ExitBootServicesOsLinux)) ||
       (mLcdInstance == NULL))
