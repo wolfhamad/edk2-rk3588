@@ -119,7 +119,7 @@ LcdGraphicsOutputOsHandler (
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: disabling GOP operations for %a OS handoff; preserving framebuffer and display hardware\\n",
+    "%a: disabling GOP operations for %a OS handoff; preserving framebuffer and display hardware\n",
     __func__,
     (Context->OsType == ExitBootServicesOsWindows) ? "Windows" : "Linux"
     ));
