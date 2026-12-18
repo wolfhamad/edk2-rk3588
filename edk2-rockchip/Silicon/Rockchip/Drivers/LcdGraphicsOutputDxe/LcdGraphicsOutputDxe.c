@@ -19,6 +19,8 @@
 #include <Library/MediaBusFormat.h>
 #include <Library/PcdLib.h>
 
+#include <Guid/EventGroup.h>
+
 #include <Protocol/ExitBootServicesOsNotify.h>
 
 #include <Guid/GlobalVariable.h>
