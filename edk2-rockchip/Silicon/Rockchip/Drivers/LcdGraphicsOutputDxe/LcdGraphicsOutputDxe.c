@@ -32,51 +32,101 @@ STATIC LCD_INSTANCE              *mLcdInstance;
 STATIC BOOLEAN                    mOsHandlerRegistered = FALSE;
 
 STATIC
+EFI_STATUS
+EFIAPI
+LcdGraphicsOutputDisabledQueryMode (
+  IN EFI_GRAPHICS_OUTPUT_PROTOCOL           *This,
+  IN UINT32                                 ModeNumber,
+  OUT UINTN                                 *SizeOfInfo,
+  OUT EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  **Info
+  )
+{
+  UNREFERENCED_PARAMETER (This);
+  UNREFERENCED_PARAMETER (ModeNumber);
+  UNREFERENCED_PARAMETER (SizeOfInfo);
+  UNREFERENCED_PARAMETER (Info);
+
+  return EFI_UNSUPPORTED;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+LcdGraphicsOutputDisabledSetMode (
+  IN EFI_GRAPHICS_OUTPUT_PROTOCOL  *This,
+  IN UINT32                        ModeNumber
+  )
+{
+  UNREFERENCED_PARAMETER (This);
+  UNREFERENCED_PARAMETER (ModeNumber);
+
+  return EFI_UNSUPPORTED;
+}
+
+STATIC
+EFI_STATUS
+EFIAPI
+LcdGraphicsOutputDisabledBlt (
+  IN EFI_GRAPHICS_OUTPUT_PROTOCOL       *This,
+  IN OUT EFI_GRAPHICS_OUTPUT_BLT_PIXEL  *BltBuffer  OPTIONAL,
+  IN EFI_GRAPHICS_OUTPUT_BLT_OPERATION  BltOperation,
+  IN UINTN                              SourceX,
+  IN UINTN                              SourceY,
+  IN UINTN                              DestinationX,
+  IN UINTN                              DestinationY,
+  IN UINTN                              Width,
+  IN UINTN                              Height,
+  IN UINTN                              Delta  OPTIONAL
+  )
+{
+  UNREFERENCED_PARAMETER (This);
+  UNREFERENCED_PARAMETER (BltBuffer);
+  UNREFERENCED_PARAMETER (BltOperation);
+  UNREFERENCED_PARAMETER (SourceX);
+  UNREFERENCED_PARAMETER (SourceY);
+  UNREFERENCED_PARAMETER (DestinationX);
+  UNREFERENCED_PARAMETER (DestinationY);
+  UNREFERENCED_PARAMETER (Width);
+  UNREFERENCED_PARAMETER (Height);
+  UNREFERENCED_PARAMETER (Delta);
+
+  return EFI_UNSUPPORTED;
+}
+
+STATIC
 VOID
 EFIAPI
 LcdGraphicsOutputOsHandler (
   IN EXIT_BOOT_SERVICES_OS_CONTEXT  *Context
   )
 {
-  EFI_STATUS  Status;
-
   //
-  // Keep GOP available throughout UEFI Setup and the OS EFI loader.
-  // When disabled, withdraw only the GOP protocol immediately before the
-  // recognized Windows/Linux loader exits Boot Services. Do not touch the
-  // VOP2 CRTC, connector, HDMI transmitter, PHY, or framebuffer allocation.
+  // Keep GOP fully functional throughout UEFI Setup and the OS EFI loader.
+  // When disabled, make only the GOP operations unavailable immediately
+  // before a recognized Windows/Linux loader exits Boot Services. Preserve
+  // the GOP mode/framebuffer description and leave the display hardware
+  // and scanout untouched. Do not modify the memory map at this handoff.
   //
   if ((Context == NULL) ||
       (PcdGet32 (PcdConfigTableMode) != CONFIG_TABLE_MODE_ACPI) ||
       (PcdGet8 (PcdAcpiGopKeepActive) != 0) ||
       ((Context->OsType != ExitBootServicesOsWindows) &&
        (Context->OsType != ExitBootServicesOsLinux)) ||
-      (mLcdInstance == NULL) ||
-      (mLcdInstance->Handle == NULL))
+      (mLcdInstance == NULL))
   {
     return;
   }
 
   DEBUG ((
     DEBUG_INFO,
-    "%a: withdrawing GOP protocol for %a OS handoff; preserving display hardware\n",
+    "%a: disabling GOP operations for %a OS handoff; preserving framebuffer and display hardware\\n",
     __func__,
     (Context->OsType == ExitBootServicesOsWindows) ? "Windows" : "Linux"
     ));
 
-  Status = gBS->UninstallProtocolInterface (
-                  mLcdInstance->Handle,
-                  &gEfiGraphicsOutputProtocolGuid,
-                  &mLcdInstance->Gop
-                  );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((
-      DEBUG_WARN,
-      "%a: GOP protocol withdrawal failed: %r\n",
-      __func__,
-      Status
-      ));
-  }
+  mLcdInstance->Gop.QueryMode = LcdGraphicsOutputDisabledQueryMode;
+  mLcdInstance->Gop.SetMode   = LcdGraphicsOutputDisabledSetMode;
+  mLcdInstance->Gop.Blt       = LcdGraphicsOutputDisabledBlt;
 }
 
 STATIC
