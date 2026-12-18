@@ -179,7 +179,7 @@ AcpiDsdtFixupGop (
   if (EFI_ERROR (Status)) {
     DEBUG ((
       DEBUG_ERROR,
-      "AcpiPlatform: Failed to patch ACPI Force GOP flag. Status=%r\\n",
+      "AcpiPlatform: Failed to patch ACPI Force GOP flag. Status=%r\n",
       Status
       ));
     return;
@@ -187,7 +187,7 @@ AcpiDsdtFixupGop (
 
   DEBUG ((
     DEBUG_INFO,
-    "AcpiPlatform: ACPI Force GOP is %a.\\n",
+    "AcpiPlatform: ACPI Force GOP is %a.\n",
     ForceGop ? "enabled" : "disabled"
     ));
 }
