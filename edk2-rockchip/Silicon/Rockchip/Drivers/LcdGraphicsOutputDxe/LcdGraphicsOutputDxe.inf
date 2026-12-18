@@ -67,4 +67,5 @@
 
 [Depex]
   gEfiCpuArchProtocolGuid AND
-  gRockchipPlatformConfigAppliedProtocolGuid
+  gRockchipPlatformConfigAppliedProtocolGuid AND
+  gExitBootServicesOsNotifyProtocolGuid

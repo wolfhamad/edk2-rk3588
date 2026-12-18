@@ -156,6 +156,19 @@ SetupConfigTableVariables (
 
   Size   = sizeof (UINT8);
   Status = gRT->GetVariable (
+                  L"AcpiGopKeepActive",
+                  &gRK3588DxeFormSetGuid,
+                  NULL,
+                  &Size,
+                  &Var8
+                  );
+  if (EFI_ERROR (Status)) {
+    Status = PcdSet8S (PcdAcpiGopKeepActive, FixedPcdGet8 (PcdAcpiGopKeepActiveDefault));
+    ASSERT_EFI_ERROR (Status);
+  }
+
+  Size   = sizeof (UINT8);
+  Status = gRT->GetVariable (
                   L"FdtSupportOverrides",
                   &gRK3588DxeFormSetGuid,
                   NULL,
