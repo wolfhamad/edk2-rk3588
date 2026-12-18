@@ -41,10 +41,10 @@ LcdGraphicsOutputDisabledQueryMode (
   OUT EFI_GRAPHICS_OUTPUT_MODE_INFORMATION  **Info
   )
 {
-  UNREFERENCED_PARAMETER (This);
-  UNREFERENCED_PARAMETER (ModeNumber);
-  UNREFERENCED_PARAMETER (SizeOfInfo);
-  UNREFERENCED_PARAMETER (Info);
+  (VOID)This;
+  (VOID)ModeNumber;
+  (VOID)SizeOfInfo;
+  (VOID)Info;
 
   return EFI_UNSUPPORTED;
 }
@@ -57,8 +57,8 @@ LcdGraphicsOutputDisabledSetMode (
   IN UINT32                        ModeNumber
   )
 {
-  UNREFERENCED_PARAMETER (This);
-  UNREFERENCED_PARAMETER (ModeNumber);
+  (VOID)This;
+  (VOID)ModeNumber;
 
   return EFI_UNSUPPORTED;
 }
@@ -79,16 +79,16 @@ LcdGraphicsOutputDisabledBlt (
   IN UINTN                              Delta  OPTIONAL
   )
 {
-  UNREFERENCED_PARAMETER (This);
-  UNREFERENCED_PARAMETER (BltBuffer);
-  UNREFERENCED_PARAMETER (BltOperation);
-  UNREFERENCED_PARAMETER (SourceX);
-  UNREFERENCED_PARAMETER (SourceY);
-  UNREFERENCED_PARAMETER (DestinationX);
-  UNREFERENCED_PARAMETER (DestinationY);
-  UNREFERENCED_PARAMETER (Width);
-  UNREFERENCED_PARAMETER (Height);
-  UNREFERENCED_PARAMETER (Delta);
+  (VOID)This;
+  (VOID)BltBuffer;
+  (VOID)BltOperation;
+  (VOID)SourceX;
+  (VOID)SourceY;
+  (VOID)DestinationX;
+  (VOID)DestinationY;
+  (VOID)Width;
+  (VOID)Height;
+  (VOID)Delta;
 
   return EFI_UNSUPPORTED;
 }
