@@ -14,7 +14,6 @@ function _help(){
     echo "  --tfa-flags \"FLAGS\"         Flags appended to open TF-A build process."
     echo "  --edk2-flags \"FLAGS\"        Flags appended to the EDK2 build process."
     echo "  --skip-patchsets            Skip applying upstream submodule patchsets during development."
-    echo "  --extras                    Build the edk2-extras features: on-screen keyboard, Simplified Chinese menus."
     echo "  -C, --clean                 Clean workspace and output."
     echo "  -D, --distclean             Clean up all files that are not in repo."
     echo "  -h, --help                  Show this help."
@@ -79,21 +78,6 @@ function apply_patchset() {
 
 function _build_idblock() {
     echo " => Building idblock.bin"
-
-    #
-    # A board can ship a U-Boot SPL of its own instead of Rockchip's binary
-    # one: IDBLOADER in configs/<device>.conf names an idbloader.img (DDR
-    # init blob + SPL, as U-Boot builds it).  Used only when the file is
-    # there; otherwise the binary SPL below, as before.
-    #
-    if [ -n "${IDBLOADER}" ] && [ -f "${IDBLOADER}" ]; then
-        [ "$(head -c 4 "${IDBLOADER}")" = "RKNS" ] || _error "${IDBLOADER} is not an idbloader (no RKNS header)"
-        cp "${IDBLOADER}" ${WORKSPACE}/idblock.bin
-        echo " => idblock.bin: ${IDBLOADER}"
-        return 0
-    fi
-    IDBLOADER=""
-
     pushd ${WORKSPACE}
 
     FLASHFILES="FlashHead.bin FlashData.bin FlashBoot.bin"
@@ -155,13 +139,6 @@ function _build_fit() {
     ATF_LOADABLES=""
     ATF_INDEX=0
 
-    #
-    # A mainline SPL enters BL31 at the "firmware" image's entry, and when
-    # that has none, at the first loadable that has one: EDK2's.  Give
-    # atf-1 BL31's ELF entry point so that cannot happen.
-    #
-    BL31_ENTRY=$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(32); print(hex(struct.unpack("<Q",d[24:32])[0]))' "${BL31}")
-
     for ATF_SEG in $(ls bl31_0x*.bin 2>/dev/null | sort); do
         ATF_ADDR="${ATF_SEG#bl31_}"
         ATF_ADDR="${ATF_ADDR%.bin}"
@@ -176,11 +153,6 @@ function _build_fit() {
 			os = "arm-trusted-firmware";
 			compression = "none";
 			load = <${ATF_ADDR}>;
-EOF
-        if [ ${ATF_INDEX} -eq 1 ] && [ -n "${IDBLOADER}" ]; then
-            printf '\t\t\tentry = <%s>;\n' "${BL31_ENTRY}" >> "${ATF_NODES}"
-        fi
-        cat >> "${ATF_NODES}" <<EOF
 			hash {
 				algo = "sha256";
 			};
@@ -200,50 +172,13 @@ EOF
     cp ${BL32} ${WORKSPACE}/bl32.bin
     cp ${ROOTDIR}/misc/${SOC_L}_spl.dtb ${WORKSPACE}/${DEVICE}.dtb
     cp ${WORKSPACE}/Build/${PLATFORM_NAME}/${RELEASE_TYPE}_${TOOLCHAIN}/FV/BL33_AP_UEFI.Fv ${WORKSPACE}/
-    #
-    # A mainline U-Boot SPL starts BL33 at the loadable whose os is "u-boot"
-    # and appends the device tree after it; it does not know os "EDK2" and
-    # would put the device tree after atf-1, on top of atf-2, and enter BL33
-    # at its own CONFIG_TEXT_BASE.  Only for that SPL: Rockchip's binary SPL
-    # keeps the FIT it was tested with.
-    #
-    EDK2_OS_SED="s,@EDK2_OS@,os = \"EDK2\";,"
-    if [ -n "${IDBLOADER}" ]; then
-        EDK2_OS_SED="s,@EDK2_OS@,os = \"u-boot\";,"
-    fi
-
     sed -e "s,@DEVICE@,${DEVICE},g" \
-        -e "${EDK2_OS_SED}" \
         -e "s|@ATF_LOADABLES@|${ATF_LOADABLES}|" \
         -e "/@ATF_IMAGES@/r ${ATF_NODES}" \
         -e "/@ATF_IMAGES@/d" \
         ${ROOTDIR}/misc/uefi_${SOC_L}.its > ${SOC_L}_${DEVICE}_EFI.its
     rm -f "${ATF_NODES}"
-    #
-    # Rockchip's mkimage puts external data 512-byte aligned after the tree
-    # but writes data-offset from its 4-byte aligned end, which only
-    # Rockchip's SPL accepts.  A mainline SPL reads it 0x7C bytes off and
-    # every hash fails, so its FIT is made by a mainline mkimage
-    # (MAINLINE_MKIMAGE, default the host's mkimage) and checked below.
-    #
-    FIT_MKIMAGE="${ROOTDIR}/misc/tools/${MACHINE_TYPE}/mkimage"
-    if [ -n "${IDBLOADER}" ]; then
-        FIT_MKIMAGE="${MAINLINE_MKIMAGE:-$(command -v mkimage)}"
-        [ -x "${FIT_MKIMAGE}" ] || _error "No mainline mkimage for the FIT (install u-boot-tools or set MAINLINE_MKIMAGE)"
-    fi
-    if [ -n "${IDBLOADER}" ]; then
-        #
-        # Mainline mkimage refuses nvdata, an image without data.  Build
-        # without it, 512-byte aligned (-B also pads the tree, and the SPL
-        # takes data-offset from the tree's end), then put nvdata back
-        # into that padding (misc/fit-nvdata.py).
-        #
-        python3 ${ROOTDIR}/misc/fit-nvdata.py strip ${SOC_L}_${DEVICE}_EFI.its ${SOC_L}_${DEVICE}_EFI_mainline.its || _error "fit-nvdata.py strip failed"
-        "${FIT_MKIMAGE}" -E -B 0x200 -f ${SOC_L}_${DEVICE}_EFI_mainline.its ${DEVICE}_EFI.itb || _error "mkimage failed"
-        python3 ${ROOTDIR}/misc/fit-nvdata.py add ${SOC_L}_${DEVICE}_EFI.its ${DEVICE}_EFI.itb || _error "fit-nvdata.py add failed"
-    else
-        "${FIT_MKIMAGE}" -f ${SOC_L}_${DEVICE}_EFI.its -E ${DEVICE}_EFI.itb || _error "mkimage failed"
-    fi
+    ${ROOTDIR}/misc/tools/${MACHINE_TYPE}/mkimage -f ${SOC_L}_${DEVICE}_EFI.its -E ${DEVICE}_EFI.itb
 
     popd
     echo " => FIT build done"
@@ -262,23 +197,6 @@ function _pack_image() {
     dd if=${WORKSPACE}/idblock.bin of=${WORKSPACE}/RK3588_NOR_FLASH.img bs=1K seek=32
     # FIT Image at 0x100000
     dd if=${WORKSPACE}/${DEVICE}_EFI.itb of=${WORKSPACE}/RK3588_NOR_FLASH.img bs=1K seek=1024
-
-    #
-    # A mainline SPL drops an image whose hash does not match and boots
-    # nothing.  Check the FIT in the final image the way it reads it, the
-    # entry points it hands to BL31 and BL33, and that nothing it loads
-    # lands on the SPL itself: its code at 0 (SPL_TEXT_BASE, SPL_MAX_SIZE)
-    # or its malloc, stack and BSS at 0x3c00000..0x3f88000
-    # (SPL_STACK_R_ADDR - SPL_STACK_R_MALLOC_SIMPLE_LEN up to
-    # SPL_BSS_START_ADDR + SPL_BSS_MAX_SIZE in the rk3588 defconfigs).
-    #
-    if [ -n "${IDBLOADER}" ]; then
-        python3 ${ROOTDIR}/misc/check-fit.py ${WORKSPACE}/RK3588_NOR_FLASH.img 0x100000 \
-            --bl31 "${BL31_ENTRY}" --bl33 0x200000 \
-            --reserve 0x0:0x40000 --reserve 0x3c00000:0x3f88000 \
-            || _error "FIT image hashes do not match the way a mainline SPL reads them"
-    fi
-
     cp ${WORKSPACE}/RK3588_NOR_FLASH.img ${ROOTDIR}/
 }
 
@@ -288,7 +206,6 @@ function _build(){
     #
     # Grab platform parameters
     #
-    IDBLOADER=""
     if [ -f "configs/${DEVICE}.conf" ]
     then source "configs/${DEVICE}.conf"
     else _error "Device configuration not found"
@@ -315,7 +232,11 @@ function _build(){
             DEBUG=0
         fi
 
-        make PLAT=${TFA_PLAT} DEBUG=${DEBUG} all ${TFA_FLAGS}
+        # Unset conflicting host environment variables in a subshell
+        (
+            unset CC CXX LD AS AR NM OBJCOPY OBJDUMP STRIP RANLIB READELF CFLAGS LDFLAGS CPPFLAGS
+            make PLAT=${TFA_PLAT} DEBUG=${DEBUG} CROSS_COMPILE=${CROSS_COMPILE} all ${TFA_FLAGS}
+        )
 
         popd
     fi
@@ -324,25 +245,6 @@ function _build(){
     # Build EDK2
     #
     apply_patchset "${ROOTDIR}/edk2-patches" "${ROOTDIR}/edk2" || exit 1
-
-    #
-    # --extras: the drivers of edk2-extras (OSK_ENABLE, ZH_HANS_ENABLE) and
-    # the setup UI patches of edk2-ui-patches (zh-Hans strings of the stock
-    # menus, mouse clicks in the menus, Shut Down on the front page, ...).
-    # These patches are applied after, and reset, edk2-patches; there are
-    # none of those at the moment. Without --extras, an edk2 tree left
-    # patched by an earlier --extras build is reset to its pin.
-    #
-    EXTRAS_EDK2_FLAGS=""
-    if ${EXTRAS}; then
-        [ -f "${ROOTDIR}/edk2-extras/ExtrasPkg/ExtrasPkg.dec" ] || \
-            _error "edk2-extras not found; run: git submodule update --init edk2-extras"
-        apply_patchset "${ROOTDIR}/edk2-ui-patches" "${ROOTDIR}/edk2" || exit 1
-        EXTRAS_EDK2_FLAGS="-D OSK_ENABLE=TRUE -D ZH_HANS_ENABLE=TRUE"
-    elif ! ${SKIP_PATCHSETS} && [ -f "${ROOTDIR}/edk2/.patchset_edk2-ui-patches" ]; then
-        echo "Removing the edk2-ui-patches from ${ROOTDIR}/edk2"
-        git -C "${ROOTDIR}/edk2" reset --hard && git -C "${ROOTDIR}/edk2" clean -xfd || exit 1
-    fi
     apply_patchset "${ROOTDIR}/devicetree/mainline/patches" "${ROOTDIR}/devicetree/mainline/upstream" || exit 1
 
     [ -d "${WORKSPACE}/Conf" ] || mkdir -p "${WORKSPACE}/Conf"
@@ -356,9 +258,6 @@ function _build(){
     PACKAGES_PATH+=":${ROOTDIR}/edk2-platforms"
     PACKAGES_PATH+=":${ROOTDIR}/edk2-rockchip"
     PACKAGES_PATH+=":${ROOTDIR}/edk2-rockchip-non-osi"
-    if ${EXTRAS}; then
-        PACKAGES_PATH+=":${ROOTDIR}/edk2-extras"
-    fi
     export PACKAGES_PATH
 
     make -C "${ROOTDIR}/edk2/BaseTools"
@@ -375,8 +274,8 @@ function _build(){
         -D NETWORK_ALLOW_HTTP_CONNECTIONS=TRUE \
         -D NETWORK_ISCSI_ENABLE=TRUE \
         -D INCLUDE_TFTP_COMMAND=TRUE \
+        -D RK_X86_EMULATOR_ENABLE=FALSE \
         --pcd gRockchipTokenSpaceGuid.PcdFitImageFlashAddress=0x100000 \
-        ${EXTRAS_EDK2_FLAGS} \
         ${EDK2_FLAGS}
 
     #
@@ -398,11 +297,10 @@ typeset -u RELEASE_TYPE
 DEVICE=""
 RELEASE_TYPE=DEBUG
 TOOLCHAIN=GCC
-OPEN_TFA=true
+OPEN_TFA=false
 TFA_FLAGS=""
 EDK2_FLAGS=""
 SKIP_PATCHSETS=false
-EXTRAS=false
 CLEAN=false
 DISTCLEAN=false
 OUTDIR="${PWD}"
@@ -410,7 +308,7 @@ OUTDIR="${PWD}"
 #
 # Get options
 #
-OPTS=$(getopt -o "d:r:t:CDh" -l "device:,release:,toolchain:,open-tfa:,tfa-flags:,edk2-flags:,skip-patchsets,extras,clean,distclean,help" -n build.sh -- "${@}") || _help $?
+OPTS=$(getopt -o "d:r:t:CDh" -l "device:,release:,toolchain:,open-tfa:,tfa-flags:,edk2-flags:,skip-patchsets,clean,distclean,help" -n build.sh -- "${@}") || _help $?
 eval set -- "${OPTS}"
 while true; do
     case "${1}" in
@@ -421,7 +319,6 @@ while true; do
         --tfa-flags) TFA_FLAGS="${2}"; shift 2 ;;
         --edk2-flags) EDK2_FLAGS="${2}"; shift 2 ;;
         --skip-patchsets) SKIP_PATCHSETS=true; shift ;;
-        --extras) EXTRAS=true; shift ;;
         -C|--clean) CLEAN=true; shift ;;
         -D|--distclean) DISTCLEAN=true; shift ;;
         -h|--help) _help 0; shift ;;
@@ -457,13 +354,6 @@ if [ ${MACHINE_TYPE} != 'aarch64' ]; then
 fi
 
 GIT_COMMIT="$(git describe --tags --always)" || GIT_COMMIT="unknown"
-# A build from a tree with uncommitted changes to tracked files says so:
-# the commit alone would name code the image does not hold. Submodules that
-# a worktree replaces with symlinks (typechange, " T") do not count.
-if [ "${GIT_COMMIT}" != "unknown" ] && \
-   git status --porcelain --untracked-files=no 2>/dev/null | grep -qv '^ T '; then
-    GIT_COMMIT="${GIT_COMMIT}-dirty"
-fi
 
 export WORKSPACE="${OUTDIR}/workspace"
 [ -d "${WORKSPACE}" ] || mkdir "${WORKSPACE}"
